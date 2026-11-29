@@ -40,7 +40,6 @@ window.__wbEarly = (function () {
     <p class="message" id="message"></p>
     <div class="spinner" id="spinner"></div>
   </div>
-  <p class="tip" id="cameraTip"></p>
   <div class="langbar">
     <label id="langLabel"></label>
     <select id="langSelect">
@@ -54,7 +53,6 @@ window.__wbEarly = (function () {
   var lastJson = null;
 
   function applyLang() {
-    document.getElementById('cameraTip').textContent = t('camera_tip');
     document.getElementById('langLabel').textContent = t('lang_label');
     if (lastJson) setMessage(renderGoalMessage(lastJson), !lastJson.ok);
   }
