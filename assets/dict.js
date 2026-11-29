@@ -30,6 +30,7 @@ window.WB_DICT = {
     turn_disabled: '本日はウォーキングの受付を休止しています。インフォメーションにお尋ねください。',
     turn_error: '通信に失敗しました。電波の良い場所でもう一度お試しください。',
     kiosk_reconnecting: '再接続中…',
+    device_no: '番号',
     lang_label: '言語'
   },
   en: {
@@ -57,6 +58,7 @@ window.WB_DICT = {
     turn_disabled: 'Walking check-in is currently paused. Please ask at the information counter.',
     turn_error: 'Connection failed. Please try again where the signal is stronger.',
     kiosk_reconnecting: 'Reconnecting...',
+    device_no: 'No.',
     lang_label: 'Language'
   }
 };
