@@ -18,6 +18,7 @@
 window.__wbEarly = (function () {
   try {
     var course = (new URLSearchParams(window.location.search).get('c') || '').toUpperCase();
+    if (window.__wbLeaving) return null; // 普段のブラウザで開き直している途中
     return fetch(window.WB_CONFIG.APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -82,6 +83,11 @@ window.__wbEarly = (function () {
   var course = (params.get('c') || '').toUpperCase();
 
   async function run() {
+    if (window.__wbLeaving) {
+      // LINEの中の画面から、普段のブラウザで開き直している途中
+      setMessage(t('opening_browser'));
+      return;
+    }
     var deviceId = getOrCreateDeviceId();
     try {
       var json = window.__wbEarly
