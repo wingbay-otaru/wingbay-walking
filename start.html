@@ -19,6 +19,7 @@ window.__wbEarly = (function () {
   try {
     var token = new URLSearchParams(window.location.search).get('t') || '';
     if (!token) return null;
+    if (window.__wbLeaving) return null; // 普段のブラウザで開き直している途中
     return fetch(window.WB_CONFIG.APPS_SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -137,6 +138,11 @@ window.__wbEarly = (function () {
   }
 
   async function run() {
+    if (window.__wbLeaving) {
+      // LINEの中の画面から、普段のブラウザで開き直している途中
+      setMessage(t('opening_browser'));
+      return;
+    }
     if (!token) {
       lastJson = { ok: false, reason: 'token_expired' };
       setMessage(renderStartMessage(lastJson), true);
