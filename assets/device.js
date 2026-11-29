@@ -24,6 +24,15 @@ window.__wbLeaving = (function () {
   }
 })();
 
+// ブラウザの種類（User-Agent）。サーバーの記録に残し、端末IDが変わったときの原因調べに使う。
+function wbUa_() {
+  try {
+    return String(navigator.userAgent || '').slice(0, 200);
+  } catch (e) {
+    return '';
+  }
+}
+
 function wbGenerateUuid_() {
   if (window.crypto && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
