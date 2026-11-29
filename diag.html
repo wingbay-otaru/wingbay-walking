@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ウイングベイウォーキング - 動作確認</title>
+<!--
+  端末IDがスマホに保存され続けるかを確かめるための診断ページ（スタッフ用）。
+  サーバーには何も送らない。本番の判定・記録には一切関係しない。
+  同じスマホ・同じカメラでこのページのQRを2回読み、「読み取り回数」が2になるかを見る。
+-->
+<style>
+  body { font-family: "BIZ UDPGothic", "Hiragino Sans", sans-serif; margin: 0; padding: 16px; background: #f3f9fe; color: #10384f; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  .big { background: #fff; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 12px; }
+  .big .n { font-size: 56px; font-weight: bold; color: #2a8ecb; line-height: 1.1; }
+  .verdict { font-size: 18px; font-weight: bold; padding: 12px; border-radius: 10px; margin-bottom: 12px; }
+  .ok { background: #e3f6e8; color: #1d6b34; }
+  .ng { background: #fde8e8; color: #a12121; }
+  .info { background: #fff7e0; color: #7a5200; }
+  * { box-sizing: border-box; }
+  table { width: 100%; table-layout: fixed; background: #fff; border-radius: 12px; border-collapse: collapse; font-size: 15px; }
+  td { padding: 8px 10px; border-bottom: 1px solid #e3edf3; vertical-align: top; word-break: break-all; }
+  td:first-child { width: 40%; color: #42708a; }
+  .ua { font-size: 12px; color: #56656e; }
+  button { margin-top: 12px; font-size: 15px; padding: 8px 14px; }
+</style>
+</head>
+<body>
+<h1>動作確認（スタッフ用）</h1>
+<div class="big"><div>このスマホでの読み取り回数</div><div class="n" id="count">-</div></div>
+<div class="verdict" id="verdict"></div>
+<table>
+  <tr><td>開いたブラウザ</td><td id="browser"></td></tr>
+  <tr><td>端末ID（先頭8文字）</td><td id="devid"></td></tr>
+  <tr><td>端末ID・Cookie側（先頭8文字）</td><td id="devidck"></td></tr>
+  <tr><td>iOSのバージョン</td><td id="ios"></td></tr>
+  <tr><td>保存（localStorage）</td><td id="ls"></td></tr>
+  <tr><td>保存（Cookie）</td><td id="ck"></td></tr>
+  <tr><td>Cookieでの回数</td><td id="ckcount"></td></tr>
+  <tr><td>このタブでの回数</td><td id="sscount"></td></tr>
+  <tr><td>初回の読み取り時刻</td><td id="first"></td></tr>
+  <tr><td>詳細</td><td class="ua" id="ua"></td></tr>
+</table>
+<button id="clear" type="button">回数を0に戻す（テストをやり直すとき）</button>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var ua = navigator.userAgent || '';
+
+  // どのアプリの中で開いたか（よくあるものだけ）
+  function browserName() {
+    if (/\bLine\//i.test(ua)) return 'LINEアプリの中のブラウザ';
+    if (/Instagram/i.test(ua)) return 'Instagramアプリの中のブラウザ';
+    if (/FBAN|FBAV/i.test(ua)) return 'Facebookアプリの中のブラウザ';
+    if (/\bGSA\//.test(ua)) return 'Googleアプリの中のブラウザ';
+    if (/CriOS/.test(ua)) return 'Chrome（iPhone）';
+    if (/FxiOS/.test(ua)) return 'Firefox（iPhone）';
+    if (/EdgiOS/.test(ua)) return 'Edge（iPhone）';
+    if (/iPhone|iPad|iPod/.test(ua) && /Safari\//.test(ua)) return 'Safari（iPhone）';
+    if (/iPhone|iPad|iPod/.test(ua)) return 'iPhoneのアプリ内の画面（Safari以外）';
+    if (/; wv\)/.test(ua)) return 'Androidのアプリ内の画面';
+    if (/SamsungBrowser/.test(ua)) return 'Samsungインターネット';
+    if (/Chrome\//.test(ua) && /Android/.test(ua)) return 'Chrome（Android）';
+    return 'その他';
+  }
+
+  var lsOk = false, count = 0, first = '', devid = '';
+  try {
+    var k = 'wb_diag_count';
+    count = Number(localStorage.getItem(k) || 0) + 1;
+    localStorage.setItem(k, String(count));
+    first = localStorage.getItem('wb_diag_first') || '';
+    if (!first) { first = new Date().toLocaleString('ja-JP'); localStorage.setItem('wb_diag_first', first); }
+    devid = localStorage.getItem('wb_device_id') || '';
+    lsOk = true;
+  } catch (e) {
+    lsOk = false;
+  }
+
+  var ckCount = 0, ckOk = false;
+  try {
+    var m = document.cookie.match(/(?:^|;\s*)wb_diag_ck=(\d+)/);
+    ckCount = (m ? Number(m[1]) : 0) + 1;
+    document.cookie = 'wb_diag_ck=' + ckCount + '; max-age=86400; path=/; SameSite=Lax; Secure';
+    ckOk = new RegExp('wb_diag_ck=' + ckCount).test(document.cookie);
+  } catch (e) {
+    ckOk = false;
+  }
+
+  var ssCount = 0;
+  try {
+    ssCount = Number(sessionStorage.getItem('wb_diag_ss') || 0) + 1;
+    sessionStorage.setItem('wb_diag_ss', String(ssCount));
+  } catch (e) {}
+
+  $('count').textContent = lsOk ? count : '×';
+  $('browser').textContent = browserName();
+  $('devid').textContent = devid ? devid.slice(0, 8) : '（まだ無い）';
+  var ckId = '';
+  try {
+    var mm = document.cookie.match(/(?:^|;\s*)wb_did=([A-Za-z0-9-]{8,64})/);
+    ckId = mm ? mm[1] : '';
+  } catch (e) {}
+  $('devidck').textContent = ckId ? ckId.slice(0, 8) : '（まだ無い）';
+  var iosM = ua.match(/OS (\d+)_(\d+)(?:_(\d+))? like Mac OS X/);
+  $('ios').textContent = iosM ? (iosM[1] + '.' + iosM[2] + (iosM[3] ? '.' + iosM[3] : '')) : '-';
+  $('ls').textContent = lsOk ? '使える' : '使えない';
+  $('ck').textContent = ckOk ? '使える' : '使えない';
+  $('ckcount').textContent = ckOk ? ckCount : '-';
+  $('sscount').textContent = ssCount || '-';
+  $('first').textContent = first || '-';
+  $('ua').textContent = ua;
+
+  var v = $('verdict');
+  if (!lsOk) {
+    v.className = 'verdict ng';
+    v.textContent = 'このブラウザは記録を保存できません。ウォーキングは使えません。';
+  } else if (count === 1) {
+    v.className = 'verdict info';
+    v.textContent = '1回目です。このページを閉じて、同じカメラでもう一度QRを読んでください。2回目に「2」になれば正常です。';
+  } else {
+    v.className = 'verdict ok';
+    v.textContent = count + '回目です。記録は保存されています（正常）。';
+  }
+
+  $('clear').addEventListener('click', function () {
+    try { localStorage.removeItem('wb_diag_count'); localStorage.removeItem('wb_diag_first'); } catch (e) {}
+    try { document.cookie = 'wb_diag_ck=; max-age=0; path=/'; } catch (e) {}
+    try { sessionStorage.removeItem('wb_diag_ss'); } catch (e) {}
+    location.reload();
+  });
+})();
+</script>
+</body>
+</html>
