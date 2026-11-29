@@ -6,7 +6,6 @@
 
 window.WB_DICT = {
   ja: {
-    camera_tip: '※ LINEアプリの中のカメラではなく、スマートフォン本体の「カメラ」アプリで読み取ってください。',
     start_checking: '確認しています…',
     opening_browser: 'ブラウザで開き直しています…\n画面が切り替わらない場合は、スマートフォン本体の「カメラ」アプリでQRコードを読み取ってください。',
     start_new: '開始しました！（{time}）\n好きなコースを歩いて、コース地点のQRコードを読み取ってください。',
@@ -34,7 +33,6 @@ window.WB_DICT = {
     lang_label: '言語'
   },
   en: {
-    camera_tip: "Please scan with your phone's standard Camera app, not the camera inside the LINE app.",
     start_checking: 'Checking...',
     opening_browser: "Reopening in your browser...\nIf nothing happens, please scan the QR code with your phone's standard Camera app.",
     start_new: 'Started! ({time})\nPlease walk your chosen course and scan the QR code at the turnaround point.',

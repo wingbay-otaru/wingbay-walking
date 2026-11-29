@@ -42,7 +42,6 @@ window.__wbEarly = (function () {
     <div class="spinner" id="spinner"></div>
     <a id="pointButton" class="button" style="display:none" target="_top"></a>
   </div>
-  <p class="tip" id="cameraTip"></p>
   <div class="langbar">
     <label id="langLabel"></label>
     <select id="langSelect">
@@ -54,7 +53,6 @@ window.__wbEarly = (function () {
 <script>
 (function () {
   function applyLang() {
-    document.getElementById('cameraTip').textContent = t('camera_tip');
     document.getElementById('langLabel').textContent = t('lang_label');
     var btn = document.getElementById('pointButton');
     if (btn.style.display !== 'none') btn.textContent = t('finish_button');
