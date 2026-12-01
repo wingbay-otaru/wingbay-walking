@@ -21,8 +21,22 @@
 // 毎回同じブラウザで開くので、開き直さない。
 function wbHopTarget_(href, ua) {
   var url = new URL(href);
-  if (url.searchParams.get('hop') === '1') return null;
   ua = String(ua || '');
+  var hop = url.searchParams.get('hop');
+  if (hop === '2') return null;   // LINEのあと、さらにSafari本体で開き直した画面（これ以上は開き直さない）
+  if (hop === '1') {
+    // 2026-12-01追加：iPhoneでLINEから外のブラウザに移った画面が、Safari本体ではなく
+    // 保存が残らない画面（LINEが呼び出すSafari型の画面など）になるお客様がいた（記録 h=L id=new で確認）。
+    // そこで、LINEから来たiPhoneのSafari型の画面は、もう一度だけSafari本体で開き直す（hop=2）。
+    // iPhoneのChrome等や、LINEが応じずLINEの中で開いた場合は、今までどおりそのまま続ける。
+    if (url.searchParams.get('openExternalBrowser') === '1' && /iPhone|iPod/.test(ua) &&
+        !/\sLine\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/.test(ua)) {
+      url.searchParams.set('hop', '2');
+      var again = url.toString();
+      return { url: 'x-safari-' + again, fallback: again, wait: 8000 };
+    }
+    return null;
+  }
   if (/\sLine\//.test(ua)) {
     // LINEが応じなかった場合（openExternalBrowser=1 が付いたままLINEの中で開いた）は、そのまま続ける
     if (url.searchParams.get('openExternalBrowser') === '1') return null;
@@ -74,7 +88,7 @@ window.__wbLeaving = (function () {
 //
 // 2026-12-01：原因調べのため、ブラウザ情報の前に「どんな画面で開いたか」の手がかりを付ける。
 // 例）[wb h=1 id=ls 654/874/874 hl=2 ref=-] Mozilla/5.0 ...
-//   h   … 開き直したあとの画面なら1、LINEから来た画面ならL、どちらでもなければ0
+//   h   … 開き直したあとの画面なら1、LINEから来た画面ならL、LINEのあとさらにSafariで開き直した画面ならLS、どれでもなければ0
 //   id  … 番号をどこから取り出したか（ls=localStorage、ck=Cookie、new=どちらにも無く新しく作った）
 //   数字 … 表示部分の高さ／外枠の高さ／画面の高さ（コードスキャナー等は表示部分が画面いっぱいになる）
 //   hl  … このタブの履歴の数、ref … 前の画面のドメイン（無ければ -）
@@ -82,7 +96,8 @@ window.__wbLeaving = (function () {
 function wbContext_() {
   try {
     var p = new URL(window.location.href).searchParams;
-    var h = p.get('hop') === '1' ? (p.get('openExternalBrowser') === '1' ? 'L' : '1') : '0';
+    var hp = p.get('hop');
+    var h = hp === '2' ? 'LS' : (hp === '1' ? (p.get('openExternalBrowser') === '1' ? 'L' : '1') : '0');
     var ref = '-';
     try { if (document.referrer) ref = new URL(document.referrer).hostname || '-'; } catch (e) {}
     return '[wb h=' + h + ' id=' + (window.__wbIdSrc || '?') + ' ' +
