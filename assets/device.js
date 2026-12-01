@@ -10,14 +10,60 @@
 // 開き直しを繰り返さずに、そのまま続ける。
 // true のときはこの画面を離れる途中なので、各画面はサーバーへ問い合わせない
 // （LINEの中の画面で開始を記録してしまうと、それ自体が別人扱いの原因になるため）。
+//
+// ---- Safari本体・Chrome本体で開き直す（2026-12-01追加） ----
+// iPhoneのコントロールセンターの「コードスキャナー」などで読むと、Safariそっくりの別の画面で開き、
+// そこは読み取りのたびに保存が空になる（練習環境で確認）。ブラウザ情報ではSafari本体と見分けられないため、
+// 1回だけ、iPhoneはSafari本体（x-safari-https://）、AndroidはChrome本体（intent://）で開き直させる。
+// 開き直したあとは hop=1 が付くので、二度は開き直さない。
+// 開き直せない環境では、少し待ってから（iPhone 8秒・Android 4秒）hop=1 を付けてその場で読み込み直し、今までどおり続ける。
+// 自分で選んで使っている別のブラウザ（iPhoneのChrome等、AndroidのSamsungインターネット等）は、
+// 毎回同じブラウザで開くので、開き直さない。
+function wbHopTarget_(href, ua) {
+  var url = new URL(href);
+  if (url.searchParams.get('hop') === '1') return null;
+  ua = String(ua || '');
+  if (/\sLine\//.test(ua)) {
+    // LINEが応じなかった場合（openExternalBrowser=1 が付いたままLINEの中で開いた）は、そのまま続ける
+    if (url.searchParams.get('openExternalBrowser') === '1') return null;
+    url.searchParams.set('openExternalBrowser', '1');
+    url.searchParams.set('hop', '1');
+    return { url: url.toString(), line: true };
+  }
+  url.searchParams.set('hop', '1');
+  var plain = url.toString();
+  if (/iPhone|iPod/.test(ua)) {
+    if (/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/.test(ua)) return null;
+    // コードスキャナーでは「Safariで開きますか」が出るので、押すまでの時間を長めに待つ
+    return { url: 'x-safari-' + plain, fallback: plain, wait: 8000 };
+  }
+  if (/Android/.test(ua)) {
+    if (/SamsungBrowser|Firefox|EdgA|OPR|YaBrowser|UCBrowser|HuaweiBrowser|MiuiBrowser|Brave/.test(ua)) return null;
+    return {
+      url: 'intent://' + plain.replace(/^https:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;' +
+        'S.browser_fallback_url=' + encodeURIComponent(plain) + ';end',
+      fallback: plain,
+      wait: 4000
+    };
+  }
+  return null;
+}
+
 window.__wbLeaving = (function () {
   try {
-    var ua = navigator.userAgent || '';
-    if (!/\sLine\//.test(ua)) return false;
-    var url = new URL(window.location.href);
-    if (url.searchParams.get('openExternalBrowser') === '1') return false;
-    url.searchParams.set('openExternalBrowser', '1');
-    window.location.replace(url.toString());
+    var target = wbHopTarget_(window.location.href, navigator.userAgent || '');
+    if (!target) return false;
+    if (target.line) {
+      window.location.replace(target.url);
+      return true;
+    }
+    window.location.href = target.url;
+    // 開き直せなかった（この画面がそのまま見えている）ときは、hop=1 を付けてこの場で続ける
+    setTimeout(function () {
+      try {
+        if (document.visibilityState === 'visible') window.location.replace(target.fallback);
+      } catch (e) {}
+    }, target.wait);
     return true;
   } catch (e) {
     return false;
