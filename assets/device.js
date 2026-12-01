@@ -71,9 +71,31 @@ window.__wbLeaving = (function () {
 })();
 
 // ブラウザの種類（User-Agent）。サーバーの記録に残し、端末IDが変わったときの原因調べに使う。
+//
+// 2026-12-01：原因調べのため、ブラウザ情報の前に「どんな画面で開いたか」の手がかりを付ける。
+// 例）[wb h=1 id=ls 654/874/874 hl=2 ref=-] Mozilla/5.0 ...
+//   h   … 開き直したあとの画面なら1、LINEから来た画面ならL、どちらでもなければ0
+//   id  … 番号をどこから取り出したか（ls=localStorage、ck=Cookie、new=どちらにも無く新しく作った）
+//   数字 … 表示部分の高さ／外枠の高さ／画面の高さ（コードスキャナー等は表示部分が画面いっぱいになる）
+//   hl  … このタブの履歴の数、ref … 前の画面のドメイン（無ければ -）
+// 個人を特定する情報は含まない。サーバーの判定には使わない（記録するだけ）。
+function wbContext_() {
+  try {
+    var p = new URL(window.location.href).searchParams;
+    var h = p.get('hop') === '1' ? (p.get('openExternalBrowser') === '1' ? 'L' : '1') : '0';
+    var ref = '-';
+    try { if (document.referrer) ref = new URL(document.referrer).hostname || '-'; } catch (e) {}
+    return '[wb h=' + h + ' id=' + (window.__wbIdSrc || '?') + ' ' +
+      window.innerHeight + '/' + window.outerHeight + '/' + (window.screen ? window.screen.height : '?') +
+      ' hl=' + (window.history ? window.history.length : '?') + ' ref=' + ref + '] ';
+  } catch (e) {
+    return '[wb ?] ';
+  }
+}
+
 function wbUa_() {
   try {
-    return String(navigator.userAgent || '').slice(0, 200);
+    return (wbContext_() + String(navigator.userAgent || '')).slice(0, 200);
   } catch (e) {
     return '';
   }
@@ -134,6 +156,8 @@ function getOrCreateDeviceId() {
 
   // これまでどおり localStorage を優先し、無ければCookie、どちらも無ければ新しく作る。
   var id = fromStorage || fromCookie || wbGenerateUuid_();
+  // 原因調べ用：その画面で最初に番号を取り出したとき、どこから来たかを覚えておく
+  if (!window.__wbIdSrc) window.__wbIdSrc = fromStorage ? 'ls' : (fromCookie ? 'ck' : 'new');
 
   if (storageOk && fromStorage !== id) {
     try {
