@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ウォーキング 練習環境</title>
+<!-- 練習環境（保存場所の実験用）。本番の判定・記録には一切関係しない。 -->
+<script src="lab-config.js"></script>
+<script src="lab.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "BIZ UDPGothic", "Hiragino Sans", sans-serif; margin: 0; padding: 16px; background: #fff7e8; color: #3b2a10; }
+  .tag { display: inline-block; background: #c0392b; color: #fff; font-weight: bold; padding: 4px 10px; border-radius: 6px; font-size: 14px; }
+  h1 { font-size: 20px; margin: 10px 0; }
+  .big { background: #fff; border-radius: 12px; padding: 14px; text-align: center; margin: 10px 0; }
+  .big .n { font-size: 52px; font-weight: bold; letter-spacing: 2px; color: #b35c00; line-height: 1.1; }
+  .msg { font-size: 16px; font-weight: bold; padding: 10px; border-radius: 10px; background: #fff; margin: 10px 0; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; background: #fff; border-radius: 12px; font-size: 13px; }
+  td { padding: 6px 8px; border-bottom: 1px solid #f0e2c8; word-break: break-all; vertical-align: top; }
+  td:first-child { width: 42%; color: #8a6a2e; }
+  button { margin-top: 12px; font-size: 14px; padding: 8px 12px; }
+</style>
+</head>
+<body>
+<span class="tag">練習環境（本番ではありません）</span>
+<h1 id="title">-</h1>
+<div class="big"><div>このスマホの実験用の番号</div><div class="n" id="num">…</div></div>
+<div class="msg" id="msg">確認しています…</div>
+<table id="detail"></table>
+<button id="clear" type="button">実験用の番号を消す（やり直すとき）</button>
+<script>
+(function () {
+  var L = window.WBLab;
+  var params = new URLSearchParams(location.search);
+  var step = params.get('s') || '1';
+  var mode = params.get('m') || 'base';
+  var STEP_NAME = { '1': '① 開始（インフォメーション）', '2': '② チェックポイント', '3': '③ 最後（インフォメーション）' };
+  var MODE_NAME = { base: 'A：今の方式', idb: 'B：保存先を3か所', hop: 'C：Safari・Chrome本体で開き直す' };
+  document.getElementById('title').textContent = (STEP_NAME[step] || step) + ' ／ ' + (MODE_NAME[mode] || mode);
+
+  var tabId = '';
+  try {
+    tabId = sessionStorage.getItem('wb_lab_tab') || L.newId().slice(0, 8);
+    sessionStorage.setItem('wb_lab_tab', tabId);
+  } catch (e) { tabId = '(不可)'; }
+  var restoredFromBfcache = false;
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted) restoredFromBfcache = true; });
+
+  function short(v) { return v ? String(v).slice(0, 8) : ''; }
+
+  function send(row) {
+    var url = (window.WB_LAB_CONFIG || {}).LOG_URL;
+    if (!url || url.indexOf('http') !== 0) return Promise.resolve('記録先が未設定');
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(row) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { return j && j.ok ? '記録しました' : '記録に失敗'; })
+      .catch(function () { return '記録に失敗（通信）'; });
+  }
+
+  function baseRow(phase, before) {
+    var h = L.contextHints();
+    var prodLs = L.readLS('wb_device_id');
+    var prodCk = L.readCookie('wb_did');
+    return {
+      ver: L.VERSION, phase: phase, step: step, mode: mode, tab: tabId,
+      clientTime: new Date().toISOString(), hop: params.get('hop') || '', t: params.get('t') || '',
+      lsBefore: short(before.ls.v), lsOk: before.ls.ok, lsErr: before.ls.err || '',
+      ckBefore: short(before.ck.v), ckCount: before.ck.count, ckOk: before.ck.ok,
+      idbBefore: short(before.idb.v), idbOk: before.idb.ok, idbErr: before.idb.err || '',
+      prodLs: short(prodLs.v), prodCk: short(prodCk.v),
+      historyLength: h.historyLength, referrer: h.referrer, standalone: h.standalone, navType: h.navType,
+      bfcache: restoredFromBfcache, screen: h.screen, opener: h.opener,
+      ua: String(navigator.userAgent || '').slice(0, 200)
+    };
+  }
+
+  function show(id, msg, rows) {
+    document.getElementById('num').textContent = id ? id.slice(0, 4) : '-';
+    document.getElementById('msg').textContent = msg;
+    var t = document.getElementById('detail');
+    t.innerHTML = '';
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      var a = document.createElement('td'); a.textContent = r[0];
+      var b = document.createElement('td'); b.textContent = r[1];
+      tr.appendChild(a); tr.appendChild(b); t.appendChild(tr);
+    });
+  }
+
+  async function run() {
+    // 書き換える前の状態を先に全部読む
+    var before = { ls: L.readLS(), ck: L.readCookie(), idb: await L.readIDB() };
+
+    if (mode === 'hop') {
+      var target = L.hopTarget(location.href, navigator.userAgent);
+      if (target) {
+        // 開き直す前の画面では番号を作らない（ここで作ると、それ自体が別人扱いの原因になる）
+        var r0 = baseRow('before_hop', before);
+        r0.hopTo = target.slice(0, 20);
+        show('', 'Safari／Chrome本体で開き直しています…（2秒たっても変わらなければ、この画面のまま続けます）',
+          [['開き直す前の番号（保存先別）', [short(before.ls.v), short(before.ck.v), short(before.idb.v)].join(' / ') || 'なし']]);
+        await send(r0);
+        var stayed = false;
+        setTimeout(function () {
+          if (document.visibilityState === 'visible') { stayed = true; finish(before, 'hop_failed'); }
+        }, 2000);
+        location.href = target;
+        return;
+      }
+    }
+    finish(before, 'final');
+  }
+
+  async function finish(before, phase) {
+    var useIdb = (mode !== 'base');
+    var d = L.decide(before.ls, before.ck, useIdb ? before.idb : { ok: true, v: '' });
+    var wLs = before.ls.v === d.id ? 'そのまま' : (L.writeLS(d.id) ? '書けた' : '書けない');
+    var wCk = before.ck.v === d.id ? 'そのまま' : (L.writeCookie(d.id) ? '書けた' : '書けない');
+    var wIdb = '-';
+    if (useIdb) wIdb = before.idb.v === d.id ? 'そのまま' : ((await L.writeIDB(d.id)) ? '書けた' : '書けない');
+    var persisted = await L.persistState(useIdb);
+
+    var row = baseRow(phase, before);
+    row.labId = short(d.id); row.from = d.from; row.conflict = d.conflict;
+    row.writeLs = wLs; row.writeCk = wCk; row.writeIdb = wIdb; row.persisted = persisted;
+    var msg = d.from === 'new'
+      ? '新しい番号を作りました（このスマホのこの画面では、まだ何も保存されていませんでした）'
+      : '保存されていた番号を使いました（取り出し元：' + d.from + '）';
+    if (phase === 'hop_failed') msg = '※開き直しができませんでした。この画面のまま続けています。\n' + msg;
+    show(d.id, msg, [
+      ['取り出し元', d.from + (d.conflict ? '（保存先ごとに番号が違う）' : '')],
+      ['読む前の番号 LS / Cookie / IDB', [short(before.ls.v) || '-', short(before.ck.v) || '-', short(before.idb.v) || '-'].join(' / ')],
+      ['書き込み LS / Cookie / IDB', [wLs, wCk, wIdb].join(' / ')],
+      ['本番の番号（読むだけ）', (short(row.prodLs) || '-') + ' / ' + (short(row.prodCk) || '-')],
+      ['開き直し', row.hop ? '開き直したあと' : 'なし'],
+      ['このタブの番号', tabId],
+      ['履歴の数 / 前の画面', row.historyLength + ' / ' + (row.referrer || 'なし')],
+      ['永続化', persisted || '-'],
+      ['記録', '送信中…'],
+      ['詳細', row.ua]
+    ]);
+    var result = await send(row);
+    var cells = document.querySelectorAll('#detail tr');
+    if (cells[8]) cells[8].lastChild.textContent = result;
+  }
+
+  document.getElementById('clear').addEventListener('click', async function () {
+    try { localStorage.removeItem('wb_lab_id'); } catch (e) {}
+    try { document.cookie = 'wb_lab=; max-age=0; path=/'; } catch (e) {}
+    try { indexedDB.deleteDatabase('wb_lab'); } catch (e) {}
+    alert('実験用の番号を消しました（本番の番号はそのままです）');
+    location.reload();
+  });
+
+  run();
+})();
+</script>
+</body>
+</html>
