@@ -8,7 +8,7 @@
 //   idb  … 保存先を3か所にする（localStorage・Cookie・IndexedDB）
 //   hop  … 開いた画面から、iPhoneはSafari本体・AndroidはChrome本体で開き直させてから、3か所に保存
 (function (global) {
-  var VERSION = 'lab-2026-12-01a';
+  var VERSION = 'lab-2026-12-01b';
   var LS_KEY = 'wb_lab_id';
   var CK_NAME = 'wb_lab';
   var DB_NAME = 'wb_lab';
