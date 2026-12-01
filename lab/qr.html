@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ウォーキング 練習用QR</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+        integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+        crossorigin="anonymous"></script>
+<style>
+  body { font-family: "BIZ UDPGothic", "Meiryo", sans-serif; margin: 16px; color: #3b2a10; background: #fff7e8; }
+  h1 { font-size: 22px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .card { background: #fff; border-radius: 12px; padding: 12px; text-align: center; width: 250px; }
+  .card b { display: block; margin-bottom: 8px; }
+  .qr img, .qr canvas { width: 220px !important; height: 220px !important; }
+  h2 { font-size: 18px; margin: 8px 0; }
+  .note { font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>練習環境のQR（本番とは無関係）</h1>
+<p class="note">方式ごとに、①→②→③の順に読んでください。①と③は本番と同じく5分ごとに中身が変わります。</p>
+<div id="rows"></div>
+<script>
+  var base = new URL('./', location.href).toString();
+  var modes = [['base', 'A：今の方式'], ['idb', 'B：保存先を3か所'], ['hop', 'C：Safari・Chrome本体で開き直す']];
+  var steps = [['1', '① 開始'], ['2', '② チェックポイント'], ['3', '③ 最後']];
+  function windowIndex() { return Math.floor(Date.now() / 300000); }
+  function draw() {
+    var rows = document.getElementById('rows');
+    rows.innerHTML = '';
+    modes.forEach(function (m) {
+      var h = document.createElement('h2'); h.textContent = m[1]; rows.appendChild(h);
+      var row = document.createElement('div'); row.className = 'row'; rows.appendChild(row);
+      steps.forEach(function (s) {
+        var url = base + 'index.html?s=' + s[0] + '&m=' + m[0] + (s[0] === '2' ? '' : '&t=' + windowIndex());
+        var card = document.createElement('div'); card.className = 'card';
+        card.innerHTML = '<b>' + s[1] + '</b><div class="qr"></div>';
+        row.appendChild(card);
+        new QRCode(card.querySelector('.qr'), { text: url, width: 440, height: 440, correctLevel: QRCode.CorrectLevel.M });
+      });
+    });
+  }
+  var last = windowIndex();
+  draw();
+  setInterval(function () { if (windowIndex() !== last) { last = windowIndex(); draw(); } }, 10000);
+</script>
+</body>
+</html>
