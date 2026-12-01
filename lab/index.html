@@ -92,6 +92,17 @@
     // 書き換える前の状態を先に全部読む
     var before = { ls: L.readLS(), ck: L.readCookie(), idb: await L.readIDB() };
 
+    // 方式A・Bも、本番（assets/device.js）と同じく、LINEの中の画面ならSafari・Chromeで開き直させる
+    if (mode !== 'hop' && L.platformOf(navigator.userAgent).inLine && params.get('openExternalBrowser') !== '1') {
+      var u = new URL(location.href);
+      u.searchParams.set('openExternalBrowser', '1');
+      var rl = baseRow('before_line', before);
+      show('', 'いつものブラウザで開き直しています…', []);
+      await send(rl);
+      location.replace(u.toString());
+      return;
+    }
+
     if (mode === 'hop') {
       var target = L.hopTarget(location.href, navigator.userAgent);
       if (target) {
