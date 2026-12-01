@@ -33,7 +33,7 @@ function wbHopTarget_(href, ua) {
         !/\sLine\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/.test(ua)) {
       url.searchParams.set('hop', '2');
       var again = url.toString();
-      return { url: 'x-safari-' + again, fallback: again, wait: 8000 };
+      return { url: 'x-safari-' + again, fallback: wbWithFb_(again), wait: 8000 };
     }
     return null;
   }
@@ -49,18 +49,25 @@ function wbHopTarget_(href, ua) {
   if (/iPhone|iPod/.test(ua)) {
     if (/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/.test(ua)) return null;
     // コードスキャナーでは「Safariで開きますか」が出るので、押すまでの時間を長めに待つ
-    return { url: 'x-safari-' + plain, fallback: plain, wait: 8000 };
+    return { url: 'x-safari-' + plain, fallback: wbWithFb_(plain), wait: 8000 };
   }
   if (/Android/.test(ua)) {
     if (/SamsungBrowser|Firefox|EdgA|OPR|YaBrowser|UCBrowser|HuaweiBrowser|MiuiBrowser|Brave/.test(ua)) return null;
     return {
       url: 'intent://' + plain.replace(/^https:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;' +
         'S.browser_fallback_url=' + encodeURIComponent(plain) + ';end',
-      fallback: plain,
+      fallback: wbWithFb_(plain),
       wait: 4000
     };
   }
   return null;
+}
+
+// 2026-12-01追加（原因調べ）：開き直せずに、待ったあとその場で続けた画面には fb=1 を付ける
+function wbWithFb_(href) {
+  var u = new URL(href);
+  u.searchParams.set('fb', '1');
+  return u.toString();
 }
 
 window.__wbLeaving = (function () {
@@ -92,7 +99,20 @@ window.__wbLeaving = (function () {
 //   id  … 番号をどこから取り出したか（ls=localStorage、ck=Cookie、new=どちらにも無く新しく作った）
 //   数字 … 表示部分の高さ／外枠の高さ／画面の高さ（コードスキャナー等は表示部分が画面いっぱいになる）
 //   hl  … このタブの履歴の数、ref … 前の画面のドメイン（無ければ -）
+//   （2026-12-01追加）
+//   q   … このブラウザが使える保存容量（MB）。プライベート・シークレットモードは極端に小さくなる目安（取れなければ ?）
+//   w   … 番号を保存したあと読み直せたか（1=できた、0=できなかった、?=未確認）
+//   fb  … 1 なら、Safari本体・Chrome本体へ移れず、待ったあとその場で続けた画面
 // 個人を特定する情報は含まない。サーバーの判定には使わない（記録するだけ）。
+window.__wbQuota = '?';
+try {
+  if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+    navigator.storage.estimate().then(function (e) {
+      if (e && typeof e.quota === 'number') window.__wbQuota = String(Math.round(e.quota / 1048576));
+    }, function () {});
+  }
+} catch (e) {}
+
 function wbContext_() {
   try {
     var p = new URL(window.location.href).searchParams;
@@ -102,7 +122,9 @@ function wbContext_() {
     try { if (document.referrer) ref = new URL(document.referrer).hostname || '-'; } catch (e) {}
     return '[wb h=' + h + ' id=' + (window.__wbIdSrc || '?') + ' ' +
       window.innerHeight + '/' + window.outerHeight + '/' + (window.screen ? window.screen.height : '?') +
-      ' hl=' + (window.history ? window.history.length : '?') + ' ref=' + ref + '] ';
+      ' hl=' + (window.history ? window.history.length : '?') + ' ref=' + ref +
+      ' q=' + (window.__wbQuota || '?') + ' w=' + (window.__wbLsOk || '?') +
+      ' fb=' + (p.get('fb') === '1' ? '1' : '0') + '] ';
   } catch (e) {
     return '[wb ?] ';
   }
@@ -180,6 +202,10 @@ function getOrCreateDeviceId() {
     } catch (e) {
       // 書けなくてもCookie側に残る
     }
+  }
+  // 原因調べ用：保存した番号を読み直せるか（記録するだけ）
+  if (!window.__wbLsOk) {
+    try { window.__wbLsOk = localStorage.getItem(WB_ID_KEY) === id ? '1' : '0'; } catch (e) { window.__wbLsOk = '0'; }
   }
   if (fromCookie !== id) wbWriteCookieId_(id);
   // どちらにも保存できない場合（プライベートブラウズ等）は毎回使い捨てIDになり、
