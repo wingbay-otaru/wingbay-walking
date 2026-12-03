@@ -42,7 +42,8 @@
 <script>
 (function () {
   var LIFF_ID = '2012946291-0NyE4spO';
-  var API = 'https://wingbay-line-poc.murakami-495.workers.dev/miniapp';
+  // 受け口は練習用のGoogle Apps Script（Cloudflareは使わない）。IDトークンの確認もApps Scriptで行う
+  var API = 'https://script.google.com/macros/s/AKfycbyFgOS2hSThmQXUzvgCKrzC3VPi_MXRVcbyMMJbFJb4wHP-sO9RopvrpLCXgnia4qIV/exec';
   var msg = document.getElementById('msg');
 
   // pose：ベイベーの絵とセリフ。省略時は結果の良し悪しで決める
@@ -87,8 +88,26 @@
     var idToken = liff.getIDToken();
     if (!idToken) { show('LINEアプリの中で開いてください。', false); return null; }
     payload.idToken = idToken;
-    var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-    return r.json();
+    payload.action = 'mini';
+    var body = JSON.stringify(payload);
+    // 通信が途切れたときは、お客様に見せる前に裏で最大2回まで自動でやり直す。
+    // 同じ内容を2回処理しても結果は変わらない（開始済み・通過済み・受け取り済みとして扱われる）ので安全
+    var lastErr = null;
+    for (var i = 0; i < 3; i++) {
+      try {
+        var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' });
+        var json = await r.json();
+        if (json && json.reason === 'bad_token') {
+          show('LINEの確認ができませんでした。もう一度QRコードを読み取ってください。', false);
+          return null;
+        }
+        return json;
+      } catch (e) {
+        lastErr = e;
+        await new Promise(function (ok) { setTimeout(ok, 800 * (i + 1)); });
+      }
+    }
+    throw lastErr;
   }
 
   async function run() {
@@ -114,7 +133,8 @@
       return;
     }
     try {
-      render(await call(payload));
+      var res = await call(payload);
+      if (res) render(res);
     } catch (e) {
       show('通信に失敗しました。電波の良い場所で、もう一度QRコードを読み取ってください。', false);
     }
@@ -122,7 +142,7 @@
 
   document.getElementById('resetBtn').addEventListener('click', async function () {
     if (!window.confirm('練習の記録を消して、最初からやり直しますか？')) return;
-    try { render(await call({ op: 'reset' })); } catch (e) { show('通信に失敗しました。', false); }
+    try { var rr = await call({ op: 'reset' }); if (rr) render(rr); } catch (e) { show('通信に失敗しました。', false); }
     document.getElementById('pointButton').style.display = 'none';
   });
 
