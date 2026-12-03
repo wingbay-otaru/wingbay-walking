@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【練習】ポイント受け取り（ダミー）</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1 class="logo">ウイングベイウォーキング</h1>
+  <div class="card">
+    <p class="message success">練習環境のポイント受け取り画面です。<br>本番では、ここでLINEショップカードのポイント画面が開きます。<br>（練習なのでポイントは付きません）</p>
+    <p class="tip" id="course"></p>
+  </div>
+</div>
+<script>
+  var c = new URLSearchParams(location.search).get('c') || '';
+  document.getElementById('course').textContent = /^[ABC]$/.test(c) ? 'コース: ' + c : '';
+</script>
+</body>
+</html>

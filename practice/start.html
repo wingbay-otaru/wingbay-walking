@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<!-- 参加証がアドレスに入るので、ほかのサイトへ移るときにアドレスを渡さない -->
+<meta name="referrer" content="same-origin">
+<title>【練習】ウイングベイウォーキング - 開始</title>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<script src="assets/config.js"></script>
+<script src="assets/device.js"></script>
+<script>
+// 本番と同じ：見た目の読み込みを待たずに、開始の問い合わせを先に始める（t があるときだけ）
+window.__wbEarly = (function () {
+  try {
+    var token = new URLSearchParams(window.location.search).get('t') || '';
+    if (!token) return null;
+    if (window.__wbLeaving) return null;
+    return fetch(window.WB_CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'start', deviceId: getOrCreateDeviceId(), token: token, ua: wbUa_() })
+    }).then(function (r) { return r.json(); });
+  } catch (e) {
+    return null;
+  }
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="assets/dict.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/scanner.js"></script>
+<style>
+  .practice-badge { width: 100%; margin: 0 0 8px; padding: 6px 10px; border-radius: 8px;
+    background: #fff4e0; color: #8a5a00; font-size: 12px; text-align: center; }
+  .steps { display: flex; justify-content: space-between; gap: 6px; margin: 0 0 20px; }
+  .step { flex: 1; padding: 8px 2px; border-radius: 10px; background: #eef3f6; color: var(--wb-text-muted);
+    font-size: 13px; font-weight: bold; }
+  .step.done { background: #e3f4ea; color: var(--wb-success); }
+  .step .mark { display: block; font-size: 18px; line-height: 1.2; }
+  .elapsed { margin: 10px 0 0; font-size: 15px; color: var(--wb-text-muted); }
+  .guide { margin: 18px 0 0; padding: 12px; border-radius: 12px; background: #e8f4fc; color: var(--wb-primary-dark);
+    font-size: 16px; line-height: 1.6; white-space: pre-line; text-align: left; }
+  .guide strong { font-weight: bold; }
+  .scan-button { display: block; width: 100%; margin-top: 20px; padding: 20px 16px; border: none; border-radius: 999px;
+    background: var(--wb-primary); color: #fff; font-size: 22px; font-weight: bold;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18); cursor: pointer; }
+  .scan-button:disabled { opacity: .6; }
+  .note { margin: 14px 0 0; font-size: 16px; line-height: 1.6; white-space: pre-line; }
+  .note.error { color: var(--wb-error); }
+  .keep-open { margin: 16px 0 0; font-size: 13px; line-height: 1.6; color: var(--wb-text-muted); white-space: pre-line; }
+  /* ページ内カメラ */
+  html.wbs-lock, html.wbs-lock body { overflow: hidden; }
+  .wbs-overlay { display: none; position: fixed; inset: 0; z-index: 1000; background: #000; }
+  .wbs-overlay.wbs-open { display: block; }
+  .wbs-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .wbs-frame { position: absolute; left: 50%; top: 45%; width: min(68vw, 300px); height: min(68vw, 300px);
+    transform: translate(-50%, -50%); border: 4px solid rgba(255, 255, 255, .9); border-radius: 18px;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .35); transition: border-color .15s; }
+  .wbs-overlay.wbs-hit .wbs-frame { border-color: #3ddc84; }
+  .wbs-hint { position: absolute; left: 0; right: 0; top: calc(45% + min(34vw, 150px) + 18px); margin: 0;
+    color: #fff; font-size: 18px; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+  .wbs-close { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    padding: 14px 40px; border: none; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #222;
+    font-size: 18px; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="practice-badge" id="practiceBadge"></p>
+  <h1 class="logo">ウイングベイウォーキング</h1>
+  <div class="card">
+    <div class="steps" id="steps" style="display:none">
+      <div class="step" id="stepStart"><span class="mark">○</span><span class="label"></span></div>
+      <div class="step" id="stepCheckpoint"><span class="mark">○</span><span class="label"></span></div>
+      <div class="step" id="stepGoal"><span class="mark">○</span><span class="label"></span></div>
+    </div>
+    <p class="message" id="message"></p>
+    <p class="elapsed" id="elapsed" style="display:none"></p>
+    <div class="spinner" id="spinner"></div>
+    <p class="guide" id="guide" style="display:none"></p>
+    <button type="button" class="scan-button" id="scanBtn" style="display:none"></button>
+    <p class="note" id="note" style="display:none"></p>
+    <a id="pointButton" class="button" style="display:none" target="_top"></a>
+    <p class="keep-open" id="keepOpen" style="display:none"></p>
+  </div>
+  <div class="langbar">
+    <label id="langLabel"></label>
+    <select id="langSelect">
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+  <p id="devNo" style="margin-top:10px;font-size:12px;color:#8aa0ad;text-align:center;"></p>
+</div>
+<script>
+(function () {
+  var langSelect = document.getElementById('langSelect');
+  try { langSelect.value = localStorage.getItem('wb_lang') || 'ja'; } catch (e) {}
+  if (!langSelect.value) langSelect.value = 'ja';
+
+  var params = new URLSearchParams(window.location.search);
+  var token = params.get('t') || '';
+  var sessFromUrl = params.get('s') || '';
+
+  // 画面の状態。st.s があれば「新方式（参加証）」の画面として動く。
+  var st = { s: '', startedAt: '', turnedAt: '', courseName: '', finished: false, finishedCourseName: '',
+             canRedeem: false, redeemed: false };
+  var plain = null;      // 参加証を使わない従来どおりの表示（エラー・従来の達成など）
+  var note = null;       // 読み取りの結果などの一時的なお知らせ { key, vars, error }
+  var busy = false;
+  var deviceIdForRedeem = '';
+
+  function el(id) { return document.getElementById(id); }
+
+  function deviceIdOf(s) {
+    var m = /^v1\.([A-Za-z0-9-]+)\./.exec(s || '');
+    return m ? m[1] : '';
+  }
+
+  function minutesSince(hhmmss) {
+    var p = String(hhmmss || '').split(':');
+    if (p.length < 2) return null;
+    var now = new Date();
+    var start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +p[0], +p[1], +(p[2] || 0));
+    return Math.max(0, Math.floor((now - start) / 60000));
+  }
+
+  function setStep(id, done) {
+    var box = el(id);
+    box.className = 'step' + (done ? ' done' : '');
+    box.querySelector('.mark').textContent = done ? '✓' : '○';
+  }
+
+  function render() {
+    el('practiceBadge').textContent = window.WB_CONFIG && window.WB_CONFIG.PRACTICE ? t('practice_badge') : '';
+    el('practiceBadge').style.display = window.WB_CONFIG && window.WB_CONFIG.PRACTICE ? '' : 'none';
+    el('langLabel').textContent = t('lang_label');
+    el('stepStart').querySelector('.label').textContent = t('step_start');
+    el('stepCheckpoint').querySelector('.label').textContent = t('step_checkpoint');
+    el('stepGoal').querySelector('.label').textContent = t('step_goal');
+    el('scanBtn').textContent = busy ? t('scan_sending') : t('scan_button');
+    el('scanBtn').disabled = busy;
+
+    var msg = el('message');
+    if (!st.s) {
+      // 従来どおりの表示（参加証が無い）
+      el('steps').style.display = 'none';
+      el('elapsed').style.display = 'none';
+      el('guide').style.display = 'none';
+      el('scanBtn').style.display = 'none';
+      el('keepOpen').style.display = 'none';
+      if (plain) {
+        el('spinner').style.display = 'none';
+        msg.textContent = plain.text();
+        msg.className = 'message' + (plain.error ? ' error' : ' success');
+      }
+      renderNote();
+      renderPointLabel();
+      return;
+    }
+
+    el('spinner').style.display = 'none';
+    el('steps').style.display = '';
+    setStep('stepStart', !!(st.startedAt || st.turnedAt));
+    setStep('stepCheckpoint', !!st.turnedAt);
+    setStep('stepGoal', !!st.finished);
+
+    var text, guide = '';
+    if (st.finished && st.redeemed) {
+      text = t('sess_done');
+    } else if (st.finished) {
+      text = t('finish_success', { course: st.finishedCourseName || st.courseName || '' });
+    } else if (st.turnedAt) {
+      text = t('sess_turned', { course: st.courseName, time: st.turnedAt.slice(0, 5) });
+      guide = t('sess_next_info');
+    } else {
+      text = t('sess_started', { time: (st.startedAt || '').slice(0, 5) });
+      // 開始直後は必ず「次からはこの画面のボタンで」を出す（カメラアプリで読まないように）
+      guide = t('sess_guide_first') + '\n\n' + t('sess_next_checkpoint');
+    }
+    msg.textContent = text;
+    msg.className = 'message success';
+
+    var mins = (!st.finished && st.startedAt) ? minutesSince(st.startedAt) : null;
+    el('elapsed').style.display = mins === null ? 'none' : '';
+    if (mins !== null) el('elapsed').textContent = t('sess_elapsed', { min: mins });
+
+    el('guide').style.display = guide ? '' : 'none';
+    el('guide').textContent = guide;
+    el('scanBtn').style.display = st.finished ? 'none' : '';
+    el('keepOpen').style.display = st.finished ? 'none' : '';
+    el('keepOpen').textContent = t('sess_keep_open');
+    if (st.finished && st.canRedeem) showPointButton();
+    if (st.finished && !st.canRedeem) el('pointButton').style.display = 'none';
+    renderNote();
+    renderPointLabel();
+  }
+
+  function renderNote() {
+    var n = el('note');
+    if (!note) { n.style.display = 'none'; return; }
+    n.style.display = '';
+    n.textContent = typeof note.text === 'function' ? note.text() : t(note.key, note.vars);
+    n.className = 'note' + (note.error ? ' error' : '');
+  }
+
+  function renderPointLabel() {
+    var btn = el('pointButton');
+    if (btn.style.display !== 'none' && !btn.dataset.taking) btn.textContent = t('finish_button');
+  }
+
+  langSelect.addEventListener('change', function () {
+    try { localStorage.setItem('wb_lang', langSelect.value); } catch (e) {}
+    render();
+  });
+
+  /** 参加証を受け取ったら、この画面のアドレスに入れる（再読み込み・履歴から開き直しても続きから） */
+  function enterSession(s) {
+    st.s = s;
+    try { history.replaceState(null, '', window.location.pathname + '?s=' + encodeURIComponent(s)); } catch (e) {}
+    try { localStorage.setItem('wb_practice_session', s); } catch (e) {}
+    var id = deviceIdOf(s);
+    if (id) el('devNo').textContent = t('device_no') + ' ' + id.slice(0, 4);
+  }
+
+  function applyStatus(res) {
+    st.startedAt = res.startedAt || '';
+    st.turnedAt = res.turnedAt || '';
+    st.courseName = res.courseName || '';
+    st.finished = !!res.finished;
+    st.finishedCourseName = res.finishedCourseName || '';
+    st.canRedeem = !!res.canRedeem;
+    st.redeemed = !!res.redeemed;
+  }
+
+  // ---- ポイントを受け取る（本番と同じ。参加証があれば参加証で申請する） ----
+  var pointBound = false;
+  function showPointButton() {
+    var btn = el('pointButton');
+    btn.style.display = 'inline-block';
+    btn.href = '#';
+    if (pointBound) return;
+    pointBound = true;
+    var tapped = false;
+    btn.addEventListener('click', async function (ev) {
+      ev.preventDefault();
+      if (tapped) return;
+      tapped = true;
+      btn.dataset.taking = '1';
+      btn.textContent = t('point_taking');
+      try {
+        var res = await callApi('redeem', st.s ? { s: st.s } : { deviceId: deviceIdForRedeem });
+        if (res.ok && res.pointUrl) {
+          st.redeemed = true; st.canRedeem = false;
+          try { window.top.location.href = res.pointUrl; } catch (e) { window.location.href = res.pointUrl; }
+          return;
+        }
+        btn.style.display = 'none';
+        note = { key: res.reason === 'point_already_taken' ? 'point_already_taken' : 'point_error', error: true };
+        if (res.reason === 'point_already_taken') { st.redeemed = true; st.canRedeem = false; }
+        render();
+      } catch (e) {
+        tapped = false;
+        delete btn.dataset.taking;
+        btn.textContent = t('finish_button');
+        note = { key: 'point_error', error: true };
+        render();
+      }
+    });
+  }
+
+  // ---- ページ内のカメラで読み取る ----
+  el('scanBtn').addEventListener('click', function () {
+    if (busy || !st.s) return;
+    note = null;
+    render();
+    WbScanner.open({
+      texts: { hint: t('scan_hint'), close: t('scan_close') },
+      found: handleScan,
+      closed: function () {},
+      failed: function (kind) {
+        note = { key: kind === 'denied' ? 'scan_denied' : 'scan_unavailable', error: true };
+        render();
+      }
+    });
+  });
+
+  async function handleScan(text) {
+    var q = wbParseWalkingQr_(text);
+    if (!q) { note = { key: 'scan_not_ours', error: true }; render(); return; }
+    busy = true; note = null; render();
+    var ua = '[pg] ' + wbUa_();
+    try {
+      if (q.type === 'checkpoint') {
+        var r = await callApi('turn', { s: st.s, course: q.course, ua: ua });
+        if (r.ok) {
+          st.turnedAt = r.turnedAt || st.turnedAt || new Date().toTimeString().slice(0, 8);
+          st.courseName = r.courseName || st.courseName;
+          if (r.alreadyTurned) note = { text: function () { return renderGoalMessage(r); } };
+        } else if (r.reason === 'bad_session') {
+          note = { key: 'sess_bad', error: true };
+        } else {
+          note = { text: function () { return renderGoalMessage(r); }, error: true };
+        }
+      } else {
+        var r2 = await callApi('start', { s: st.s, token: q.token, ua: ua });
+        if (r2.ok && r2.phase === 'finish') {
+          st.finished = true;
+          st.finishedCourseName = r2.courseName || '';
+          st.canRedeem = !!r2.canRedeem;
+        } else if (r2.ok && r2.phase === 'start') {
+          note = { key: 'scan_info_before_turn', error: true };
+        } else if (r2.reason === 'bad_session') {
+          note = { key: 'sess_bad', error: true };
+        } else {
+          note = { text: function () { return renderStartMessage(r2); }, error: true };
+        }
+      }
+    } catch (e) {
+      note = { key: 'turn_error', error: true };
+    }
+    busy = false;
+    render();
+  }
+
+  // ---- 最初の表示 ----
+  async function run() {
+    if (window.__wbLeaving) {
+      el('spinner').style.display = 'none';
+      el('message').textContent = t('opening_browser');
+      return;
+    }
+    el('message').textContent = t('start_checking');
+
+    // 参加証の画面を開き直した（再読み込み・履歴・タブの復帰）
+    if (sessFromUrl && !token) {
+      try {
+        var res = await callApi('status', { s: sessFromUrl });
+        if (res.ok) {
+          enterSession(sessFromUrl);
+          applyStatus(res);
+        } else {
+          plain = { text: function () { return t('sess_bad'); }, error: true };
+        }
+      } catch (e) {
+        plain = { text: function () { return t('start_error'); }, error: true };
+      }
+      render();
+      return;
+    }
+
+    if (!token) {
+      plain = { text: function () { return renderStartMessage({ ok: false, reason: 'token_expired' }); }, error: true };
+      render();
+      return;
+    }
+
+    var deviceId = getOrCreateDeviceId();
+    deviceIdForRedeem = deviceId;
+    el('devNo').textContent = t('device_no') + ' ' + deviceId.slice(0, 4);
+    try {
+      var json = window.__wbEarly ? await window.__wbEarly : await callApi('start', { deviceId: deviceId, token: token });
+      if (json.ok && json.phase === 'start' && json.s) {
+        // 新方式：ここから先は、この画面のボタンで読み取る
+        enterSession(json.s);
+        st.startedAt = json.startedAt || '';
+      } else {
+        // 従来どおり（達成・期限切れなど）
+        plain = { text: function () { return renderStartMessage(json); }, error: !json.ok };
+        if (json.ok && json.phase === 'finish' && json.canRedeem) showPointButton();
+      }
+    } catch (e) {
+      plain = { text: function () { return t('start_error'); }, error: true };
+    }
+    render();
+  }
+
+  setInterval(function () { if (st.s && !st.finished) render(); }, 30000);
+  render();
+  run();
+})();
+</script>
+</body>
+</html>
