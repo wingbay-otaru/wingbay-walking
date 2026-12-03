@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>【練習】ウイングベイウォーキング - 折り返し</title>
+<!-- 問い合わせ先への接続準備を、ページを読み込むのと同時に始めておく。
+     携帯回線では、この接続準備だけで0.2〜0.4秒かかるため、先に済ませておくと
+     そのぶんお客様の待ち時間が減る。 -->
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<script src="assets/config.js"></script>
+<script src="assets/device.js"></script>
+<script>
+// 見た目（CSS）や文言（dict.js）の読み込みを待たずに、サーバーへの問い合わせを先に始める。
+// 待ち時間のほとんどはサーバーの応答待ちなので、これを一番早く走らせるのが最も効く。
+// ここで失敗しても、下の run() が従来どおり callApi で問い合わせ直すため動作は変わらない。
+window.__wbEarly = (function () {
+  try {
+    var course = (new URLSearchParams(window.location.search).get('c') || '').toUpperCase();
+    if (window.__wbLeaving) return null; // 普段のブラウザで開き直している途中
+    return fetch(window.WB_CONFIG.APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'turn', deviceId: getOrCreateDeviceId(), course: course, ua: wbUa_() })
+    }).then(function (r) { return r.json(); });
+  } catch (e) {
+    return null;
+  }
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="assets/dict.js"></script>
+<script src="assets/api.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0 0 8px;padding:6px 10px;border-radius:8px;background:#fff4e0;color:#8a5a00;font-size:12px;text-align:center;">練習環境（本番ではありません）</p>
+  <h1 class="logo">ウイングベイウォーキング</h1>
+  <div class="card">
+    <p class="message" id="message"></p>
+    <div class="spinner" id="spinner"></div>
+  </div>
+  <div class="langbar">
+    <label id="langLabel"></label>
+    <select id="langSelect">
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+  <!-- 端末IDの先頭4文字。開始と折り返しで番号が違えば「別の端末として扱われた」とすぐ分かる（2026-11-29追加） -->
+  <p id="devNo" style="margin-top:10px;font-size:12px;color:#8aa0ad;text-align:center;"></p>
+</div>
+<script>
+(function () {
+  var lastJson = null;
+
+  function applyLang() {
+    document.getElementById('langLabel').textContent = t('lang_label');
+    if (lastJson) setMessage(renderGoalMessage(lastJson), !lastJson.ok);
+  }
+
+  var langSelect = document.getElementById('langSelect');
+  try { langSelect.value = localStorage.getItem('wb_lang') || 'ja'; } catch (e) {}
+  // 廃止した言語（タイ語・中国語）が端末に保存されたままの場合は選択欄が空になるため、
+  // 選択肢に無い値だったときは日本語に戻す。
+  if (!langSelect.value) langSelect.value = 'ja';
+  applyLang();
+  langSelect.addEventListener('change', function () {
+    try { localStorage.setItem('wb_lang', langSelect.value); } catch (e) {}
+    applyLang();
+  });
+
+  function setMessage(text, isError) {
+    document.getElementById('spinner').style.display = 'none';
+    var el = document.getElementById('message');
+    el.textContent = text;
+    el.className = 'message' + (isError ? ' error' : ' success');
+  }
+
+  document.getElementById('message').textContent = t('goal_checking');
+
+  var params = new URLSearchParams(window.location.search);
+  var course = (params.get('c') || '').toUpperCase();
+
+  async function run() {
+    if (window.__wbLeaving) {
+      // LINEの中の画面から、普段のブラウザで開き直している途中
+      setMessage(t('opening_browser'));
+      return;
+    }
+    var deviceId = getOrCreateDeviceId();
+    document.getElementById('devNo').textContent = t('device_no') + ' ' + deviceId.slice(0, 4);
+    try {
+      var json = window.__wbEarly
+        ? await window.__wbEarly
+        : await callApi('turn', { deviceId: deviceId, course: course });
+      lastJson = json;
+      setMessage(renderGoalMessage(json), !json.ok);
+    } catch (e) {
+      lastJson = { ok: false, reason: 'network_error' };
+      setMessage(t('turn_error'), true);
+    }
+  }
+  run();
+})();
+</script>
+</body>
+</html>
