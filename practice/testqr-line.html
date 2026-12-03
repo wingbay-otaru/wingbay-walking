@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【LINE検証】チェックポイントのテスト用QR</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+        integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+        crossorigin="anonymous"></script>
+<style>
+  .grid { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; margin-top: 12px; }
+  .qr { background: #fff; padding: 14px; border-radius: 12px; text-align: center; }
+  .qr h3 { margin: 0 0 8px; font-size: 18px; color: var(--wb-primary-dark); }
+  h2 { font-size: 18px; margin: 28px 0 4px; color: var(--wb-primary-dark); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap" style="max-width:960px">
+  <h1 class="logo">【LINE検証】チェックポイントのテスト用QR</h1>
+  <p class="tip" style="margin-top:0">検証用のLINE公式アカウント（@669xdmus）に送るためのQRです。本番には関係ありません。</p>
+
+  <h2>① 直接LINEを開くQR</h2>
+  <p class="tip" style="margin:0">QRの中身がLINEのアドレスそのもの（新しく印刷し直す場合の形）</p>
+  <div class="grid">
+    <div class="qr"><h3>Aコース</h3><div id="dA"></div></div>
+    <div class="qr"><h3>Bコース</h3><div id="dB"></div></div>
+    <div class="qr"><h3>Cコース</h3><div id="dC"></div></div>
+  </div>
+
+  <h2>② ページを通ってからLINEを開くQR</h2>
+  <p class="tip" style="margin:0">印刷済みのQRを使い続ける場合の形（ページが開いてからLINEへ移る）</p>
+  <div class="grid">
+    <div class="qr"><h3>Aコース</h3><div id="pA"></div></div>
+    <div class="qr"><h3>Bコース</h3><div id="pB"></div></div>
+    <div class="qr"><h3>Cコース</h3><div id="pC"></div></div>
+  </div>
+</div>
+<script>
+  ['A', 'B', 'C'].forEach(function (c) {
+    new QRCode(document.getElementById('d' + c), {
+      text: 'https://line.me/R/oaMessage/%40669xdmus/?' + encodeURIComponent('チェックポイント' + c + ' 通過'),
+      width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M
+    });
+    new QRCode(document.getElementById('p' + c), {
+      text: 'https://wingbay-otaru.github.io/wingbay-walking/practice/line-cp.html?c=' + c,
+      width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M
+    });
+  });
+</script>
+</body>
+</html>
