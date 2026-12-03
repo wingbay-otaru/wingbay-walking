@@ -20,7 +20,7 @@
   // その動き（LINEがそのまま開くか、途中に画面が挟まるか）を確かめる。
   var c = new URLSearchParams(location.search).get('c') || '';
   if (/^[ABC]$/.test(c)) {
-    var url = 'https://miniapp.line.me/' + (new URLSearchParams(location.search).get('dev') ? '2012946288-xwyAQ955' : '2012946291-0NyE4spO') + '?c=' + c;
+    var url = 'https://miniapp.line.me/2012946291-0NyE4spO?c=' + c;
     var a = document.getElementById('open');
     a.href = url;
     location.replace(url);
