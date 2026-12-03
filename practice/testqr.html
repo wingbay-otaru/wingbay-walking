@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【練習】チェックポイントのテスト用QR</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+        integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+        crossorigin="anonymous"></script>
+<style>
+  .grid { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; margin-top: 16px; }
+  .qr { background: #fff; padding: 16px; border-radius: 12px; text-align: center; }
+  .qr h2 { margin: 0 0 8px; font-size: 22px; color: var(--wb-primary-dark); }
+</style>
+</head>
+<body>
+<div class="wrap" style="max-width:900px">
+  <h1 class="logo">【練習】チェックポイントのテスト用QR</h1>
+  <p class="tip" style="margin-top:0">印刷済みの掲示と同じ中身のQRです（練習画面の「QRコードを読み取る」ボタンで読み取ってください）。<br>
+  本番の画面では使わないでください（カメラアプリで読むと本番の記録になります）。</p>
+  <div class="grid">
+    <div class="qr"><h2>Aコース</h2><div id="qA"></div></div>
+    <div class="qr"><h2>Bコース</h2><div id="qB"></div></div>
+    <div class="qr"><h2>Cコース</h2><div id="qC"></div></div>
+  </div>
+</div>
+<script>
+  ['A', 'B', 'C'].forEach(function (c) {
+    new QRCode(document.getElementById('q' + c), {
+      text: 'https://wingbay-otaru.github.io/wingbay-walking/goal.html?c=' + c,
+      width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M
+    });
+  });
+</script>
+</body>
+</html>
