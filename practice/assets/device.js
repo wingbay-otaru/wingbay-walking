@@ -22,6 +22,9 @@
 function wbHopTarget_(href, ua) {
   var url = new URL(href);
   ua = String(ua || '');
+  // 新方式（2026-12）：参加証（s）の画面は、保存場所に関係なく続けられるので開き直さない。
+  // ここで開き直すと、再読み込みや履歴から開いたときに毎回 数秒待たされてしまう。
+  if (url.searchParams.get('s')) return null;
   var hop = url.searchParams.get('hop');
   if (hop === '2') return null;   // LINEのあと、さらにSafari本体で開き直した画面（これ以上は開き直さない）
   if (hop === '1') {

@@ -93,6 +93,8 @@ window.__wbEarly = (function () {
     </select>
   </div>
   <p id="devNo" style="margin-top:10px;font-size:12px;color:#8aa0ad;text-align:center;"></p>
+  <!-- 練習環境だけ：最初からやり直す（本番には付けない） -->
+  <button type="button" id="resetBtn" style="display:none;margin-top:18px;padding:10px 18px;border:1px solid #c9a44a;border-radius:999px;background:#fff8e8;color:#8a5a00;font-size:14px;"></button>
 </div>
 <script>
 (function () {
@@ -134,6 +136,9 @@ window.__wbEarly = (function () {
   }
 
   function render() {
+    var isPractice = !!(window.WB_CONFIG && window.WB_CONFIG.PRACTICE);
+    el('resetBtn').style.display = isPractice ? '' : 'none';
+    el('resetBtn').textContent = t('practice_reset');
     el('practiceBadge').textContent = window.WB_CONFIG && window.WB_CONFIG.PRACTICE ? t('practice_badge') : '';
     el('practiceBadge').style.display = window.WB_CONFIG && window.WB_CONFIG.PRACTICE ? '' : 'none';
     el('langLabel').textContent = t('lang_label');
@@ -298,7 +303,8 @@ window.__wbEarly = (function () {
         if (r.ok) {
           st.turnedAt = r.turnedAt || st.turnedAt || new Date().toTimeString().slice(0, 8);
           st.courseName = r.courseName || st.courseName;
-          if (r.alreadyTurned) note = { text: function () { return renderGoalMessage(r); } };
+          // 2回読んだ場合も、進み具合の表示で分かるので追加のお知らせは出さない
+          // （従来の文言「最初と同じQRを…」はカメラアプリで読むよう誤解させるため）
         } else if (r.reason === 'bad_session') {
           note = { key: 'sess_bad', error: true };
         } else {
@@ -324,6 +330,30 @@ window.__wbEarly = (function () {
     busy = false;
     render();
   }
+
+  // ---- 練習環境だけ：最初からやり直す ----
+  // サーバーの記録（開始・折り返し・達成・受け取りの印）を消し、この端末の番号も新しくする。
+  // 次は「はじめてのお客様」として、タブレットのQRをカメラアプリで読むところから試せる。
+  el('resetBtn').addEventListener('click', async function () {
+    if (!(window.WB_CONFIG && window.WB_CONFIG.PRACTICE)) return;
+    if (!window.confirm(t('practice_reset_confirm'))) return;
+    var btn = el('resetBtn');
+    btn.disabled = true;
+    try {
+      var s = st.s || sessFromUrl;
+      if (s) await callApi('practiceReset', { s: s });
+    } catch (e) {}
+    try { localStorage.removeItem(WB_ID_KEY); localStorage.removeItem('wb_practice_session'); } catch (e) {}
+    try { document.cookie = WB_ID_COOKIE + '=; max-age=0; path=/wingbay-walking/practice/; SameSite=Lax; Secure'; } catch (e) {}
+    try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+    st = { s: '', startedAt: '', turnedAt: '', courseName: '', finished: false, finishedCourseName: '', canRedeem: false, redeemed: false };
+    note = null;
+    el('pointButton').style.display = 'none';
+    el('devNo').textContent = '';
+    plain = { text: function () { return t('practice_reset_done'); }, error: false };
+    btn.disabled = false;
+    render();
+  });
 
   // ---- 最初の表示 ----
   async function run() {
