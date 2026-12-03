@@ -157,7 +157,7 @@
   function renderQr(token) {
     var base = window.WB_CONFIG.SITE_BASE_URL;
     // LINEミニアプリ検証：QRの中身を検証用ミニアプリのアドレスにする（合言葉 t 付き）。送信ボタンは不要
-    var url = 'https://miniapp.line.me/' + (new URLSearchParams(location.search).get('dev') ? '2012946288-xwyAQ955' : '2012946291-0NyE4spO') + '?t=' + encodeURIComponent(token);
+    var url = 'https://miniapp.line.me/2012946291-0NyE4spO?t=' + encodeURIComponent(token);
     qrEl.innerHTML = '';
     new QRCode(qrEl, { text: url, width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M });
   }
