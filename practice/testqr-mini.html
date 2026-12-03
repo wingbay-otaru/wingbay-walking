@@ -39,11 +39,11 @@
 <script>
   ['A', 'B', 'C'].forEach(function (c) {
     new QRCode(document.getElementById('d' + c), {
-      text: 'https://miniapp.line.me/2012946291-0NyE4spO?c=' + c,
+      text: 'https://miniapp.line.me/' + (new URLSearchParams(location.search).get('dev') ? '2012946288-xwyAQ955' : '2012946291-0NyE4spO') + '?c=' + c,
       width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M
     });
     new QRCode(document.getElementById('p' + c), {
-      text: 'https://wingbay-otaru.github.io/wingbay-walking/practice/mini-cp.html?c=' + c,
+      text: 'https://wingbay-otaru.github.io/wingbay-walking/practice/mini-cp.html?c=' + c + (new URLSearchParams(location.search).get('dev') ? '&dev=1' : ''),
       width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M
     });
   });
