@@ -33,7 +33,7 @@ window.WB_DICT = {
     device_no: '番号',
     lang_label: '言語',
     // ---- 新方式（ページ内のカメラで読み取る・練習環境で検証中） ----
-    practice_badge: '練習環境（本番ではありません・LINEのポイントは付きません）',
+    practice_badge: '練習環境（本番ではありません・テスト中も本物のポイントが付きます）',
     step_start: 'スタート',
     step_checkpoint: 'チェックポイント',
     step_goal: 'ゴール',
