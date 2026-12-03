@@ -43,6 +43,10 @@ window.WbScanner = (function () {
       '<button type="button" class="wbs-close"></button>';
     document.body.appendChild(overlay);
     video = overlay.querySelector('video');
+    // iPhoneは「音なし・画面内再生」を明示しないと映像が始まらないことがある
+    video.muted = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
     frameEl = overlay.querySelector('.wbs-frame');
     hintEl = overlay.querySelector('.wbs-hint');
     overlay.querySelector('.wbs-close').addEventListener('click', function () { close('user'); });
@@ -61,8 +65,13 @@ window.WbScanner = (function () {
     });
   }
 
+  var detectErrors = 0;
   async function prepareDecoder() {
-    if (detector !== null) return;
+    if (detector) return;                       // ブラウザ標準の読み取りが使える
+    if (detector === false) {                   // 前回 jsQR に決めた（読み込みに失敗していたら読み込み直す）
+      if (!window.jsQR) await loadJsQr();
+      return;
+    }
     detector = false;
     try {
       if ('BarcodeDetector' in window) {
@@ -74,6 +83,12 @@ window.WbScanner = (function () {
       }
     } catch (e) { detector = false; }
     await loadJsQr();
+  }
+
+  /** ブラウザ標準の読み取りが、あると言いながら失敗し続ける機種では jsQR に切り替える（Android対策） */
+  async function fallBackToJsQr() {
+    detector = false;
+    try { await loadJsQr(); } catch (e) {}
   }
 
   function stopCamera() {
@@ -97,9 +112,16 @@ window.WbScanner = (function () {
   async function decodeOnce() {
     if (!video || video.readyState < 2 || !video.videoWidth) return null;
     if (detector) {
-      var codes = await detector.detect(video);
-      return codes && codes.length ? codes[0].rawValue : null;
+      try {
+        var codes = await detector.detect(video);
+        detectErrors = 0;
+        return codes && codes.length ? codes[0].rawValue : null;
+      } catch (e) {
+        if (++detectErrors >= 3) await fallBackToJsQr();
+        return null;
+      }
     }
+    if (!window.jsQR) return null;
     // 大きすぎる映像は縮めてから解析する（遅い端末でも軽く動くように）
     var scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
     var w = Math.round(video.videoWidth * scale), h = Math.round(video.videoHeight * scale);

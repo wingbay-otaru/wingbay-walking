@@ -53,7 +53,10 @@ window.WB_DICT = {
     scan_not_ours: 'ウォーキング用のQRコードではありませんでした。\nチェックポイントの掲示か、インフォメーションのタブレットのQRコードを読み取ってください。',
     scan_denied: 'カメラの使用が許可されませんでした。\nもう一度ボタンを押して「許可」を選ぶか、スマートフォンの「カメラ」アプリでQRコードを読み取っても参加できます。',
     scan_unavailable: 'この画面ではカメラを起動できませんでした。\nスマートフォンの「カメラ」アプリでQRコードを読み取っても参加できます。',
-    scan_info_before_turn: 'これはインフォメーションのQRコードです。\n先にコースのチェックポイントでQRコードを読み取ってください。'
+    scan_info_before_turn: 'これはインフォメーションのQRコードです。\n先にコースのチェックポイントでQRコードを読み取ってください。',
+    practice_reset: '【練習用】最初からやり直す',
+    practice_reset_confirm: '練習の記録を消して、最初からやり直しますか？（このスマホは「はじめてのお客様」になります）',
+    practice_reset_done: 'やり直しの準備ができました。\nタブレットのQRコードを、スマートフォンの「カメラ」アプリで読み取ってください。'
   },
   en: {
     start_checking: 'Checking...',
@@ -102,7 +105,10 @@ window.WB_DICT = {
     scan_not_ours: 'This is not a walking QR code.\nPlease scan the checkpoint sign or the QR code on the information tablet.',
     scan_denied: 'Camera access was not allowed.\nTap the button again and choose "Allow", or scan the QR code with your camera app instead.',
     scan_unavailable: 'The camera could not be started on this screen.\nYou can still join by scanning the QR code with your camera app.',
-    scan_info_before_turn: 'This is the information QR code.\nPlease scan the QR code at your course checkpoint first.'
+    scan_info_before_turn: 'This is the information QR code.\nPlease scan the QR code at your course checkpoint first.',
+    practice_reset: '[Practice] Start over',
+    practice_reset_confirm: 'Delete the practice record and start over? (This phone will be treated as a new visitor.)',
+    practice_reset_done: 'Ready to start over.\nPlease scan the QR code on the tablet with your camera app.'
   }
 };
 
