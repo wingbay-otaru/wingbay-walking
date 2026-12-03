@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【LINE検証】チェックポイント</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1 class="logo">ウイングベイウォーキング</h1>
+  <div class="card">
+    <p class="message" id="msg">LINEを開いています…</p>
+    <a class="button" id="open" style="display:none">LINEを開く</a>
+    <p class="tip">【LINE検証用】印刷済みのチェックポイントQR（このようなページ）から、LINEへ移る動きを確かめるためのページです。</p>
+  </div>
+</div>
+<script>
+  // 印刷済みのチェックポイントQRは固定のアドレスなので、本番で使うなら「ページを開く → LINEへ移る」形になる。
+  // その動き（LINEがそのまま開くか、途中に画面が挟まるか）を確かめる。
+  var c = new URLSearchParams(location.search).get('c') || '';
+  if (/^[ABC]$/.test(c)) {
+    var url = 'https://line.me/R/oaMessage/%40669xdmus/?' + encodeURIComponent('チェックポイント' + c + ' 通過');
+    var a = document.getElementById('open');
+    a.href = url;
+    location.replace(url);
+    // 自動で移れなかったとき用のボタン（指で押すと移れることが多い）
+    setTimeout(function () {
+      document.getElementById('msg').textContent = 'LINEが開かない場合は、下のボタンを押してください。';
+      a.style.display = 'inline-block';
+    }, 1500);
+  } else {
+    document.getElementById('msg').textContent = 'チェックポイントの情報が正しくありません。';
+  }
+</script>
+</body>
+</html>
