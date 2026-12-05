@@ -26,7 +26,7 @@
 <body>
 <div class="wrap">
   <h1 class="logo">ウイングベイウォーキング</h1>
-  <div class="hero"><img id="baybe" src="assets/baybe-hello.png" alt=""><span class="say" id="say">ようこそ！</span></div>
+  <div class="hero"><img id="baybe" alt=""><span class="say" id="say">ようこそ！</span></div>
   <div class="card">
     <p class="big" id="msg">確認しています…</p>
     <div class="spinner" id="spinner"></div>
@@ -40,18 +40,26 @@
   var API = 'https://script.google.com/macros/s/AKfycbySuF5DW7oB4VLETsIrGOlhNI5KZigIZPPAaP1NOOa86ogfJxy-CHXVOqSwatGqR8M/exec';
   var msg = document.getElementById('msg');
 
+  // ベイベーの画像は公開サイトに置かず、LINEで本人確認ができたときに判定プログラムから1回だけもらい、
+  // このスマホに覚えておく（2026-12-05〜）。覚えていれば次からは受け取らない
+  var ART_KEY = 'wb_baybe_art_v1';
+  var ART = null;
+  try { ART = JSON.parse(localStorage.getItem(ART_KEY) || 'null'); } catch (e) { ART = null; }
+  if (!ART || !ART.hello) ART = null;
+
   // pose：ベイベーの絵とセリフ。省略時は結果の良し悪しで決める
   var POSES = {
-    goal:  ['baybe-jump.png', 'おめでとう！'],
-    go:    ['baybe-run.png',  'いっしょに歩こう！'],
-    again: ['baybe-wave.png', 'もう一度読んでね'],
-    hello: ['baybe-hello.png', 'ようこそ！']
+    goal:  ['jump',  'おめでとう！'],
+    go:    ['run',   'いっしょに歩こう！'],
+    again: ['wave',  'もう一度読んでね'],
+    hello: ['hello', 'ようこそ！']
   };
   function pose(name) {
     var p = POSES[name] || POSES.hello;
-    document.getElementById('baybe').src = 'assets/' + p[0];
+    if (ART && ART[p[0]]) document.getElementById('baybe').src = ART[p[0]];
     document.getElementById('say').textContent = p[1];
   }
+  pose('hello');
 
   function show(text, good, poseName) {
     document.getElementById('spinner').style.display = 'none';
@@ -67,6 +75,15 @@
       return;
     }
     var m = res.messages[0];
+    if (m.type === 'redeem') {
+      // 達成：ボタンを押したときに初めて「受け取り済み」になる（押さずに閉じても、タブレットのQRでもう一度出る）
+      show(m.text, true, 'goal');
+      var btn = document.getElementById('pointButton');
+      btn.removeAttribute('href');
+      btn.style.display = 'inline-block';
+      btn.onclick = redeem;
+      return;
+    }
     if (m.type === 'template' && m.template && m.template.actions && m.template.actions[0]) {
       show(m.template.text, true, 'goal');
       var a = document.getElementById('pointButton');
@@ -78,20 +95,55 @@
     show(text, !/まだ|期限|失敗|最短|ありません/.test(text));
   }
 
-  async function call(payload) {
+  /** 「ポイントを受け取る」が押されたとき：ここで初めて受け取り済みになり、ショップカードを開く */
+  var redeeming = false;
+  async function redeem(ev) {
+    if (ev) ev.preventDefault();
+    if (redeeming) return;          // 2回押しても1回だけ
+    redeeming = true;
+    var btn = document.getElementById('pointButton');
+    btn.textContent = '準備しています…';
+    var res = null;
+    try {
+      // 受け取りは自動でやり直さない（届いていたのに返事だけ失われた場合、二重に付けないため）
+      res = await call({ op: 'redeem' }, true);
+    } catch (e) { res = null; }
+    if (res && res.ok && res.pointUrl) {
+      window.location.href = res.pointUrl;
+      return;
+    }
+    btn.style.display = 'none';
+    if (res && res.reason === 'point_already_taken') {
+      show('本日のポイントは受け取り済みです。また明日お越しください！', true, 'goal');
+    } else if (res === null || !res.reason) {
+      redeeming = false;
+      btn.textContent = 'ポイントを受け取る';
+      btn.style.display = 'inline-block';
+      show('通信に失敗しました。もう一度「ポイントを受け取る」を押してください。', false);
+    } else {
+      show('ポイントの準備ができませんでした。インフォメーションのタブレットのQRコードをもう一度読み取ってください。', false);
+    }
+  }
+
+  async function call(payload, once) {
     var idToken = liff.getIDToken();
     if (!idToken) { show('LINEアプリの中で開いてください。', false); return null; }
     payload.idToken = idToken;
     payload.action = 'mini';
     payload.ua = String(navigator.userAgent || '').slice(0, 180);
+    if (!ART) payload.art = 1;
     var body = JSON.stringify(payload);
     // 通信が途切れたときは、お客様に見せる前に裏で最大2回まで自動でやり直す。
     // 同じ内容を2回処理しても結果は変わらない（開始済み・通過済み・受け取り済みとして扱われる）ので安全
     var lastErr = null;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < (once ? 1 : 3); i++) {
       try {
         var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' });
         var json = await r.json();
+        if (json && json.art && json.art.hello) {
+          ART = json.art;
+          try { localStorage.setItem(ART_KEY, JSON.stringify(ART)); } catch (e) {}
+        }
         if (json && json.reason === 'bad_token') {
           show('LINEの確認ができませんでした。もう一度QRコードを読み取ってください。', false);
           return null;
