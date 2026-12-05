@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="referrer" content="same-origin">
+<title>ウイングベイウォーキング</title>
+<link rel="stylesheet" href="assets/style.css">
+<!-- LINEミニアプリ（LIFF）SDK。LINEの公式配信元から読み込む -->
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  .big { font-size: 22px; line-height: 1.6; white-space: pre-line; margin: 0; }
+  .big.ok { color: var(--wb-success); }
+  .big.ng { color: var(--wb-error); }
+  /* ベイベー（タブレット画面と同じキャラクター）。結果に合わせてポーズを変える */
+  .hero { position: relative; display: flex; justify-content: center; align-items: flex-end;
+    margin: 4px 0 -6px; height: 130px; }
+  .hero img { height: 130px; width: auto; animation: hop 2.4s ease-in-out infinite; }
+  .hero .say { position: absolute; top: 4px; left: 50%; margin-left: 58px; background: #fff;
+    border: 3px solid #4fb3e8; border-radius: 999px; padding: 4px 12px; font-size: 14px;
+    font-weight: bold; color: #0b4f7a; white-space: nowrap; }
+  @keyframes hop { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+  @media (prefers-reduced-motion: reduce) { .hero img { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="logo">ウイングベイウォーキング</h1>
+  <div class="hero"><img id="baybe" src="assets/baybe-hello.png" alt=""><span class="say" id="say">ようこそ！</span></div>
+  <div class="card">
+    <p class="big" id="msg">確認しています…</p>
+    <div class="spinner" id="spinner"></div>
+    <a id="pointButton" class="button" style="display:none" target="_top">ポイントを受け取る</a>
+  </div>
+</div>
+<script>
+(function () {
+  var LIFF_ID = '2012946291-0NyE4spO';
+  // 受け口は本番のGoogle Apps Script（今のお客様と同じ記録・同じポイント）。IDトークンの確認もApps Scriptで行う
+  var API = 'https://script.google.com/macros/s/AKfycbySuF5DW7oB4VLETsIrGOlhNI5KZigIZPPAaP1NOOa86ogfJxy-CHXVOqSwatGqR8M/exec';
+  var msg = document.getElementById('msg');
+
+  // pose：ベイベーの絵とセリフ。省略時は結果の良し悪しで決める
+  var POSES = {
+    goal:  ['baybe-jump.png', 'おめでとう！'],
+    go:    ['baybe-run.png',  'いっしょに歩こう！'],
+    again: ['baybe-wave.png', 'もう一度読んでね'],
+    hello: ['baybe-hello.png', 'ようこそ！']
+  };
+  function pose(name) {
+    var p = POSES[name] || POSES.hello;
+    document.getElementById('baybe').src = 'assets/' + p[0];
+    document.getElementById('say').textContent = p[1];
+  }
+
+  function show(text, good, poseName) {
+    document.getElementById('spinner').style.display = 'none';
+    msg.textContent = text;
+    msg.className = 'big ' + (good ? 'ok' : 'ng');
+    pose(poseName || (good ? 'go' : 'again'));
+  }
+
+  /** 受信口の返事（LINEの返信と同じ形）を画面に出す */
+  function render(res) {
+    if (!res || !res.ok || !res.messages || !res.messages.length) {
+      show('通信に失敗しました。もう一度QRコードを読み取ってください。', false);
+      return;
+    }
+    var m = res.messages[0];
+    if (m.type === 'template' && m.template && m.template.actions && m.template.actions[0]) {
+      show(m.template.text, true, 'goal');
+      var a = document.getElementById('pointButton');
+      a.href = m.template.actions[0].uri;
+      a.style.display = 'inline-block';
+      return;
+    }
+    var text = m.text || '';
+    show(text, !/まだ|期限|失敗|最短|ありません/.test(text));
+  }
+
+  async function call(payload) {
+    var idToken = liff.getIDToken();
+    if (!idToken) { show('LINEアプリの中で開いてください。', false); return null; }
+    payload.idToken = idToken;
+    payload.action = 'mini';
+    payload.ua = String(navigator.userAgent || '').slice(0, 180);
+    var body = JSON.stringify(payload);
+    // 通信が途切れたときは、お客様に見せる前に裏で最大2回まで自動でやり直す。
+    // 同じ内容を2回処理しても結果は変わらない（開始済み・通過済み・受け取り済みとして扱われる）ので安全
+    var lastErr = null;
+    for (var i = 0; i < 3; i++) {
+      try {
+        var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' });
+        var json = await r.json();
+        if (json && json.reason === 'bad_token') {
+          show('LINEの確認ができませんでした。もう一度QRコードを読み取ってください。', false);
+          return null;
+        }
+        return json;
+      } catch (e) {
+        lastErr = e;
+        await new Promise(function (ok) { setTimeout(ok, 800 * (i + 1)); });
+      }
+    }
+    throw lastErr;
+  }
+
+  async function run() {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+    } catch (e) {
+      show('LINEの準備に失敗しました。もう一度QRコードを読み取ってください。', false);
+      return;
+    }
+    if (!liff.isLoggedIn()) {
+      // LINEの外（Safari等）で開いた場合。通常はQRからLINEアプリで開くのでここには来ない
+      liff.login({ redirectUri: window.location.href });
+      return;
+    }
+    var p = new URLSearchParams(window.location.search);
+    var t = p.get('t') || '', c = p.get('c') || '';
+    var payload = null;
+    if (/^[0-9a-f]{12}$/.test(t)) payload = { op: 'info', t: t };
+    else if (/^[ABC]$/.test(c)) payload = { op: 'cp', c: c };
+    if (!payload) {
+      show('インフォメーションのタブレット、またはチェックポイントのQRコードを読み取ってください。', true, 'hello');
+      return;
+    }
+    try {
+      var res = await call(payload);
+      if (res) render(res);
+    } catch (e) {
+      show('通信に失敗しました。電波の良い場所で、もう一度QRコードを読み取ってください。', false);
+    }
+  }
+
+
+  run();
+})();
+</script>
+</body>
+</html>
