@@ -31,7 +31,7 @@
 <div class="wrap">
   <p class="practice-badge">LINE検証（ミニアプリ）・練習環境：本物のポイントは付きません</p>
   <h1 class="logo">ウイングベイウォーキング</h1>
-  <div class="hero"><img id="baybe" src="../assets/baybe-hello.png" alt=""><span class="say" id="say">ようこそ！</span></div>
+  <div class="hero"><img id="baybe" alt="" hidden><span class="say" id="say">ようこそ！</span></div>
   <div class="card">
     <p class="big" id="msg">確認しています…</p>
     <div class="spinner" id="spinner"></div>
@@ -55,7 +55,7 @@
   };
   function pose(name) {
     var p = POSES[name] || POSES.hello;
-    document.getElementById('baybe').src = '../assets/' + p[0];
+    /* ベイベーの画像は公開サイトから外したため、練習画面では表示しない（2026-12-05） */
     document.getElementById('say').textContent = p[1];
   }
 
