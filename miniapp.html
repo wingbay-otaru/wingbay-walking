@@ -21,6 +21,12 @@
     font-weight: bold; color: #0b4f7a; white-space: nowrap; }
   @keyframes hop { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
   @media (prefers-reduced-motion: reduce) { .hero img { animation: none; } }
+  /* 「ポイントを受け取る」は画面の下に固定する（2026-12-10）。スマホの文字を大きくしていると
+     ボタンが画面の外に押し出され、気付かずに閉じる人がいるかもしれないため。文字の大きさはお客様の設定のまま */
+  #pointButton { position: fixed; left: 16px; right: 16px; bottom: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom)); z-index: 10; margin: 0; text-align: center;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+  body.has-point .wrap { padding-bottom: 140px; }
 </style>
 </head>
 <body>
@@ -82,6 +88,7 @@
       btn.removeAttribute('href');
       btn.style.display = 'inline-block';
       btn.onclick = redeem;
+      document.body.classList.add('has-point');
       return;
     }
     if (m.type === 'template' && m.template && m.template.actions && m.template.actions[0]) {
@@ -89,6 +96,7 @@
       var a = document.getElementById('pointButton');
       a.href = m.template.actions[0].uri;
       a.style.display = 'inline-block';
+      document.body.classList.add('has-point');
       return;
     }
     var text = m.text || '';
