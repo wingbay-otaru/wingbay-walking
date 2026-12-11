@@ -88,6 +88,7 @@
       btn.style.display = 'inline-block';
       btn.onclick = redeem;
       window.scrollTo(0, 0);
+      if (!shownAt) { shownAt = Date.now(); logEv('shown', ''); }
       return;
     }
     if (m.type === 'template' && m.template && m.template.actions && m.template.actions[0]) {
@@ -102,28 +103,70 @@
     show(text, !/まだ|期限|失敗|最短|ありません/.test(text));
   }
 
+  /**
+   * 「ポイントを受け取る」まわりの動きを、判定プログラムに記録してもらう（2026-12-11追加）。
+   * 達成したのに受け取っていない人が「ボタンを見て押さなかった」のか「押したのに失敗した」のかを見分けるため。
+   * 返事は待たない・失敗しても何もしない（お客様の画面と操作には一切影響しない）。
+   * 送るのは出来事の名前と秒数・理由だけ（個人情報は送らない。本人の確認はLINEのIDトークンで行う）
+   */
+  var shownAt = 0, tapped = false, leftSent = false, lastIssue = '';
+  function logEv(ev, detail) {
+    try {
+      var idToken = liff.getIDToken();
+      if (!idToken) return;
+      var body = JSON.stringify({ action: 'mini', op: 'ev', ev: ev, detail: String(detail || ''),
+        idToken: idToken, ua: String(navigator.userAgent || '').slice(0, 180) });
+      // 画面を閉じる瞬間でも届くように sendBeacon で送る（使えない端末では keepalive 付きの fetch）
+      var sent = false;
+      try {
+        if (navigator.sendBeacon) sent = navigator.sendBeacon(API, new Blob([body], { type: 'text/plain;charset=utf-8' }));
+      } catch (e) { sent = false; }
+      if (!sent) {
+        fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, keepalive: true })
+          .catch(function () {});
+      }
+    } catch (e) { /* 記録できなくても何もしない */ }
+  }
+  // ボタンが出ているのに押さずに画面を離れたとき（LINEを閉じた・別のアプリへ移った）、1回だけ記録する
+  function onLeave() {
+    if (!shownAt || tapped || leftSent) return;
+    if (document.getElementById('pointButton').style.display === 'none') return;
+    leftSent = true;
+    logEv('left', Math.round((Date.now() - shownAt) / 1000) + 's');
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') onLeave();
+  });
+  window.addEventListener('pagehide', onLeave);
+
   /** 「ポイントを受け取る」が押されたとき：ここで初めて受け取り済みになり、ショップカードを開く */
   var redeeming = false;
   async function redeem(ev) {
     if (ev) ev.preventDefault();
     if (redeeming) return;          // 2回押しても1回だけ
     redeeming = true;
+    tapped = true;
     var btn = document.getElementById('pointButton');
     btn.textContent = '準備しています…';
-    var res = null;
+    var res = null, netFail = false;
+    lastIssue = '';
     try {
       // 受け取りは自動でやり直さない（届いていたのに返事だけ失われた場合、二重に付けないため）
       res = await call({ op: 'redeem' }, true);
-    } catch (e) { res = null; }
+    } catch (e) { res = null; netFail = true; }
     if (res && res.ok && res.pointUrl) {
       window.location.href = res.pointUrl;
       return;
     }
+    if (netFail) logEv('tap_failed', '');
+    else if (!res) logEv('tap_error', lastIssue || 'no_response');
+    else if (res.reason !== 'point_already_taken') logEv('tap_error', res.reason || 'unknown');
     btn.style.display = 'none';
     if (res && res.reason === 'point_already_taken') {
       show('本日のポイントは受け取り済みです。また明日お越しください！', true, 'goal');
     } else if (res === null || !res.reason) {
       redeeming = false;
+      tapped = false;   // もう一度押せる状態に戻す（押さずに離れたら left として記録される）
       btn.textContent = 'ポイントを受け取る';
       btn.style.display = 'inline-block';
       show('通信に失敗しました。もう一度「ポイントを受け取る」を押してください。', false);
@@ -134,7 +177,7 @@
 
   async function call(payload, once) {
     var idToken = liff.getIDToken();
-    if (!idToken) { show('LINEアプリの中で開いてください。', false); return null; }
+    if (!idToken) { lastIssue = 'no_idtoken'; show('LINEアプリの中で開いてください。', false); return null; }
     payload.idToken = idToken;
     payload.action = 'mini';
     payload.ua = String(navigator.userAgent || '').slice(0, 180);
@@ -152,6 +195,7 @@
           try { localStorage.setItem(ART_KEY, JSON.stringify(ART)); } catch (e) {}
         }
         if (json && json.reason === 'bad_token') {
+          lastIssue = 'bad_token';
           show('LINEの確認ができませんでした。もう一度QRコードを読み取ってください。', false);
           return null;
         }
